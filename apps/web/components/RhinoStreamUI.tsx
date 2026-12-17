@@ -46,6 +46,77 @@ function fmt(val: unknown, digits = 2): string {
     : String(val);
 }
 
+/** Browser-native English (IN) / Telugu AI Voice Anchor */
+function VoiceAnchorButton({ text }: { text: string }) {
+  const [lang, setLang] = useState<'en-IN' | 'te-IN'>('en-IN');
+  const [speaking, setSpeaking] = useState(false);
+
+  const speak = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = lang;
+    utter.rate = 0.96;
+    utter.onstart = () => setSpeaking(true);
+    utter.onend = () => setSpeaking(false);
+    utter.onerror = () => setSpeaking(false);
+    window.speechSynthesis.speak(utter);
+  };
+
+  const stop = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <select
+        value={lang}
+        onChange={(e) => setLang(e.target.value as 'en-IN' | 'te-IN')}
+        style={{
+          background: '#09101e',
+          color: '#e2e8f0',
+          border: '1px solid rgba(56,189,248,0.35)',
+          borderRadius: 4,
+          fontSize: 10,
+          padding: '2px 4px',
+        }}
+      >
+        <option value="en-IN">EN-IN</option>
+        <option value="te-IN">తెలుగు</option>
+      </select>
+      <button
+        type="button"
+        onClick={speaking ? stop : speak}
+        disabled={!text}
+        style={{
+          background: speaking ? 'rgba(255,71,105,0.2)' : 'rgba(0,229,255,0.16)',
+          color: speaking ? '#fda4af' : '#7dd3fc',
+          border: `1px solid ${speaking ? '#ff4769' : '#00e5ff'}`,
+          borderRadius: 4,
+          fontSize: 10,
+          fontWeight: 700,
+          padding: '2px 8px',
+          cursor: text ? 'pointer' : 'not-allowed',
+          opacity: text ? 1 : 0.5,
+        }}
+      >
+        {speaking ? 'STOP' : 'SPEAK'}
+      </button>
+    </div>
+  );
+}
+
 /** Animated 3D Particle Torus (Zero external dependencies) */
 function TorusVisualizer() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -595,14 +666,14 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
               </tbody>
             </table>
             <div style={{ marginTop: 10, fontSize: 10, color: '#64748b' }}>
-              Live strike-wise OI &amp; Greeks populate automatically when the worker polls Upstox V3 options snapshots.
+              Live strike-wise OI &amp; Greeks populate automatically when the worker polls Upstox options snapshots.
             </div>
           </section>
 
           <section style={{ ...panelStyle, flex: 1, border: '1px solid rgba(167, 139, 250, 0.35)' }}>
             <div style={labelStyle}>
               <span style={{ color: '#c4b5fd' }}>AI ANCHOR COMMENTARY</span>
-              <span style={{ color: '#34d399' }}>MEMORY-AWARE</span>
+              <VoiceAnchorButton text={latestComment?.commentary_text ?? ''} />
             </div>
             <div
               style={{
