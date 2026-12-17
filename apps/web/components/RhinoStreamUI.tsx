@@ -120,9 +120,25 @@ function VoiceAnchorButton({ text }: { text: string }) {
   );
 }
 
-/** High-density 3D Particle Torus (Zero external deps, 60fps Canvas) */
-function TorusHero() {
+/**
+ * Horizontal 3D Gyro-Torus with Live-Tracking SVG Callout Anchors.
+ * Properly oriented on the XZ plane (lying flat like a command-center radar ring)
+ * with smooth Y-axis rotation and gentle X-axis camera tilt.
+ */
+function TorusHero({
+  orText,
+  swingText,
+  vwapText,
+  oiText,
+}: {
+  orText: string;
+  swingText: string;
+  vwapText: string;
+  oiText: string;
+}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const lineRefs = useRef<Array<SVGPolylineElement | null>>([null, null, null, null]);
+  const dotRefs = useRef<Array<SVGCircleElement | null>>([null, null, null, null]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -133,105 +149,126 @@ function TorusHero() {
     let rafId = 0;
     let angle = 0;
 
+    // Build particles on a proper HORIZONTAL torus (XZ plane, height on Y)
     const particles: Array<{ u: number; v: number; color: string; size: number; pulse: number }> = [];
-    const uSteps = 72;
-    const vSteps = 28;
+    const uSteps = 84;
+    const vSteps = 26;
     for (let i = 0; i < uSteps; i++) {
       for (let j = 0; j < vSteps; j++) {
         const u = (i / uSteps) * Math.PI * 2;
         const v = (j / vSteps) * Math.PI * 2;
-        const band = Math.sin(u * 4 + v * 2);
+        const band = Math.sin(u * 5 + v * 2);
         const color =
-          band > 0.55 ? '#00eeff' : band > 0.12 ? '#ff2ea6' : band > -0.35 ? '#9d7bff' : '#ffb800';
+          band > 0.55 ? '#00eeff' : band > 0.12 ? '#00ff9d' : band > -0.35 ? '#9d7bff' : '#ffb800';
         particles.push({
           u,
           v,
           color,
-          size: band > 0.65 ? 2.2 : 1.25,
+          size: band > 0.7 ? 2.0 : 1.15,
           pulse: Math.random() * Math.PI * 2,
         });
       }
     }
 
+    // Fixed anchor angles around the torus ring for live callout tracking
+    const anchorDef = [
+      { u: Math.PI * 1.15, v: 0.4, bx: 195, by: 68 },  // Top-left: Opening Range
+      { u: Math.PI * 1.85, v: 0.3, bx: 805, by: 68 },  // Top-right: Swing Cluster
+      { u: Math.PI * 0.85, v: -0.4, bx: 195, by: 618 }, // Bottom-left: VWAP Vector
+      { u: Math.PI * 0.15, v: -0.3, bx: 805, by: 618 }, // Bottom-right: OI Migration
+    ];
+
+    const projectPoint = (
+      x: number,
+      y: number,
+      z: number,
+      cosA: number,
+      sinA: number,
+      cosT: number,
+      sinT: number,
+      cx: number,
+      cy: number,
+      scale: number
+    ) => {
+      // Spin around Y axis (horizontal turntable rotation)
+      const rx = x * cosA - z * sinA;
+      const rz = x * sinA + z * cosA;
+      // Gentle camera pitch tilt on X axis
+      const ry = y * cosT - rz * sinT;
+      const rz2 = y * sinT + rz * cosT;
+      const persp = 4.2 / (4.2 - rz2 * 0.75);
+      return {
+        sx: cx + rx * scale * persp,
+        sy: cy + ry * scale * persp,
+        depth: rz2,
+        persp,
+      };
+    };
+
     const render = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = (canvas.width = (canvas.clientWidth || 960) * dpr);
-      const h = (canvas.height = (canvas.clientHeight || 680) * dpr);
+      const cw = canvas.clientWidth || 1000;
+      const ch = canvas.clientHeight || 680;
+      const w = (canvas.width = cw * dpr);
+      const h = (canvas.height = ch * dpr);
       ctx.clearRect(0, 0, w, h);
 
       const cx = w / 2;
-      const cy = h / 2 + h * 0.01;
-      const scale = Math.min(w, h) * 0.275;
-      const R = 1.22;
-      const r = 0.44;
+      const cy = h / 2;
+      const scale = Math.min(w, h) * 0.285;
+      const R = 1.38;
+      const r = 0.36;
 
-      angle += 0.0042;
+      angle += 0.0032; // Smooth, calm broadcast speed
       const cosA = Math.cos(angle);
       const sinA = Math.sin(angle);
-      const tilt = 0.50;
+      const tilt = 0.44; // ~25 deg camera look-down angle
       const cosT = Math.cos(tilt);
       const sinT = Math.sin(tilt);
 
-      // Ambient radial glow behind torus
-      const glow = ctx.createRadialGradient(cx, cy, scale * 0.2, cx, cy, scale * 2.0);
-      glow.addColorStop(0, 'rgba(0, 238, 255, 0.22)');
-      glow.addColorStop(0.45, 'rgba(255, 46, 166, 0.09)');
-      glow.addColorStop(0.75, 'rgba(157, 123, 255, 0.06)');
+      // Ambient center core glow
+      const glow = ctx.createRadialGradient(cx, cy, scale * 0.15, cx, cy, scale * 1.9);
+      glow.addColorStop(0, 'rgba(0, 238, 255, 0.20)');
+      glow.addColorStop(0.45, 'rgba(0, 255, 157, 0.06)');
+      glow.addColorStop(0.72, 'rgba(157, 123, 255, 0.06)');
       glow.addColorStop(1, 'rgba(4, 7, 13, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(cx, cy, scale * 2.0, 0, Math.PI * 2);
+      ctx.arc(cx, cy, scale * 1.9, 0, Math.PI * 2);
       ctx.fill();
 
-      // Draw 3 glowing orbital trajectories
-      const drawArc = (stroke: string, freq: number, speed: number, offset: number) => {
+      // Subtle concentric radar grid rings on XZ plane
+      [0.65, 1.38, 1.95].forEach((rad, idx) => {
         ctx.save();
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = Math.max(1.2, w * 0.0018);
+        ctx.strokeStyle =
+          idx === 1 ? 'rgba(0, 238, 255, 0.24)' : 'rgba(0, 238, 255, 0.11)';
+        ctx.lineWidth = Math.max(1, w * 0.0012);
+        if (idx === 2) ctx.setLineDash([6 * dpr, 8 * dpr]);
         ctx.beginPath();
-        for (let t = 0; t <= 120; t++) {
-          const u = (t / 120) * Math.PI * 2;
-          const v = u * freq + angle * speed + offset;
-          const x = (R + (r + 0.09) * Math.cos(v)) * Math.cos(u);
-          const y = (R + (r + 0.09) * Math.cos(v)) * Math.sin(u);
-          const z = (r + 0.09) * Math.sin(v);
-          const rx = x * cosA - z * sinA;
-          const rz = x * sinA + z * cosA;
-          const ry = y * cosT - rz * sinT;
-          const rz2 = y * sinT + rz * cosT;
-          const p = 3.2 / (3.2 - rz2 * 0.65);
-          const sx = cx + rx * scale * p;
-          const sy = cy + ry * scale * p;
-          if (t === 0) ctx.moveTo(sx, sy);
-          else ctx.lineTo(sx, sy);
+        for (let t = 0; t <= 96; t++) {
+          const u = (t / 96) * Math.PI * 2;
+          const p = projectPoint(Math.cos(u) * rad, 0, Math.sin(u) * rad, cosA, sinA, cosT, sinT, cx, cy, scale);
+          if (t === 0) ctx.moveTo(p.sx, p.sy);
+          else ctx.lineTo(p.sx, p.sy);
         }
         ctx.stroke();
         ctx.restore();
-      };
+      });
 
-      drawArc('rgba(0, 238, 255, 0.45)', 2, 2.1, 0);
-      drawArc('rgba(255, 184, 0, 0.42)', -3, -1.5, 1.2);
-      drawArc('rgba(255, 46, 166, 0.35)', 4, 1.2, 2.4);
-
+      // Project & depth-sort horizontal torus particles
       const projected = particles.map((pt) => {
-        const spike = 1 + 0.055 * Math.max(0, Math.sin(pt.u * 6 + angle * 3 + pt.pulse));
-        const x = (R + r * spike * Math.cos(pt.v)) * Math.cos(pt.u);
-        const y = (R + r * spike * Math.cos(pt.v)) * Math.sin(pt.u);
-        const z = r * spike * Math.sin(pt.v);
-
-        const rx = x * cosA - z * sinA;
-        const rz = x * sinA + z * cosA;
-        const ry = y * cosT - rz * sinT;
-        const rz2 = y * sinT + rz * cosT;
-
-        const persp = 3.2 / (3.2 - rz2 * 0.65);
-        const alpha = Math.max(0.18, Math.min(0.96, (rz2 + 1.5) / 2.5));
-        const twinkle = 0.8 + 0.3 * Math.sin(angle * 4.5 + pt.pulse);
+        const wave = 1 + 0.04 * Math.sin(pt.u * 6 + angle * 4 + pt.pulse);
+        const x = (R + r * wave * Math.cos(pt.v)) * Math.cos(pt.u);
+        const z = (R + r * wave * Math.cos(pt.v)) * Math.sin(pt.u);
+        const y = r * wave * Math.sin(pt.v);
+        const p = projectPoint(x, y, z, cosA, sinA, cosT, sinT, cx, cy, scale);
+        const alpha = Math.max(0.16, Math.min(0.95, (p.depth + 1.8) / 3.1));
+        const twinkle = 0.85 + 0.25 * Math.sin(angle * 4 + pt.pulse);
         return {
-          sx: cx + rx * scale * persp,
-          sy: cy + ry * scale * persp,
-          depth: rz2,
-          radius: pt.size * persp * twinkle * (w / 780),
+          sx: p.sx,
+          sy: p.sy,
+          depth: p.depth,
+          radius: pt.size * p.persp * twinkle * (w / 900),
           color: pt.color,
           alpha,
         };
@@ -242,10 +279,24 @@ function TorusHero() {
         ctx.globalAlpha = p.alpha;
         ctx.fillStyle = p.color;
         ctx.beginPath();
-        ctx.arc(p.sx, p.sy, Math.max(0.85, p.radius), 0, Math.PI * 2);
+        ctx.arc(p.sx, p.sy, Math.max(0.8, p.radius), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+
+      // Update live SVG leader lines attached directly to rotating torus anchor points
+      anchorDef.forEach((a, i) => {
+        const x = (R + r * Math.cos(a.v)) * Math.cos(a.u);
+        const z = (R + r * Math.cos(a.v)) * Math.sin(a.u);
+        const y = r * Math.sin(a.v);
+        const p = projectPoint(x, y, z, cosA, sinA, cosT, sinT, cx, cy, scale);
+        const vx = (p.sx / w) * 1000;
+        const vy = (p.sy / h) * 700;
+        const elbowX = a.bx < 500 ? a.bx + 70 : a.bx - 70;
+        lineRefs.current[i]?.setAttribute('points', `${a.bx},${a.by} ${elbowX},${a.by} ${vx.toFixed(1)},${vy.toFixed(1)}`);
+        dotRefs.current[i]?.setAttribute('cx', vx.toFixed(1));
+        dotRefs.current[i]?.setAttribute('cy', vy.toFixed(1));
+      });
 
       rafId = requestAnimationFrame(render);
     };
@@ -254,7 +305,121 @@ function TorusHero() {
     return () => cancelAnimationFrame(rafId);
   }, []);
 
-  return <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />;
+  return (
+    <div style={{ flex: 1, position: 'relative', minHeight: 0, overflow: 'hidden' }}>
+      <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+
+      {/* Live-tracking SVG leader lines */}
+      <svg
+        viewBox="0 0 1000 700"
+        preserveAspectRatio="none"
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+      >
+        {[
+          { color: '#00eeff' },
+          { color: '#ff2ea6' },
+          { color: '#ffb800' },
+          { color: '#9d7bff' },
+        ].map((cfg, i) => (
+          <g key={cfg.color}>
+            <polyline
+              ref={(el) => {
+                lineRefs.current[i] = el;
+              }}
+              fill="none"
+              stroke={cfg.color}
+              strokeWidth="1.4"
+              strokeOpacity="0.82"
+            />
+            <circle
+              ref={(el) => {
+                dotRefs.current[i] = el;
+              }}
+              r="4.2"
+              fill={cfg.color}
+            />
+          </g>
+        ))}
+      </svg>
+
+      {/* Fixed crisp HUD Callout Badges */}
+      <div
+        style={{
+          position: 'absolute',
+          top: 24,
+          left: 20,
+          padding: '6px 12px',
+          background: 'rgba(6,12,24,0.9)',
+          border: '1px solid #00eeff',
+          borderRadius: 4,
+          fontFamily: 'var(--font-mono), monospace',
+          minWidth: 175,
+        }}
+      >
+        <div style={{ fontFamily: 'var(--font-head), sans-serif', fontSize: 10, color: '#00eeff' }}>
+          OPENING RANGE NODE
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{orText}</div>
+      </div>
+
+      <div
+        style={{
+          position: 'absolute',
+          top: 24,
+          right: 20,
+          padding: '6px 12px',
+          background: 'rgba(6,12,24,0.9)',
+          border: '1px solid #ff2ea6',
+          borderRadius: 4,
+          fontFamily: 'var(--font-mono), monospace',
+          minWidth: 175,
+        }}
+      >
+        <div style={{ fontFamily: 'var(--font-head), sans-serif', fontSize: 10, color: '#ff2ea6' }}>
+          SWING CLUSTER
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{swingText}</div>
+      </div>
+
+      <div
+        style={{
+          position: 'absolute',
+          bottom: 42,
+          left: 20,
+          padding: '6px 12px',
+          background: 'rgba(6,12,24,0.9)',
+          border: '1px solid #ffb800',
+          borderRadius: 4,
+          fontFamily: 'var(--font-mono), monospace',
+          minWidth: 175,
+        }}
+      >
+        <div style={{ fontFamily: 'var(--font-head), sans-serif', fontSize: 10, color: '#ffb800' }}>
+          VWAP VECTOR
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{vwapText}</div>
+      </div>
+
+      <div
+        style={{
+          position: 'absolute',
+          bottom: 42,
+          right: 20,
+          padding: '6px 12px',
+          background: 'rgba(6,12,24,0.9)',
+          border: '1px solid #9d7bff',
+          borderRadius: 4,
+          fontFamily: 'var(--font-mono), monospace',
+          minWidth: 175,
+        }}
+      >
+        <div style={{ fontFamily: 'var(--font-head), sans-serif', fontSize: 10, color: '#9d7bff' }}>
+          OI MIGRATION FLOW
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{oiText}</div>
+      </div>
+    </div>
+  );
 }
 
 /** Mini candlestick SVG chart */
@@ -299,17 +464,17 @@ function GexBars() {
     { strike: '+150', val: -28 },
   ];
   return (
-    <svg viewBox="0 0 380 118" style={{ width: '100%', height: '100%', display: 'block' }}>
-      <line x1="12" y1="58" x2="368" y2="58" stroke="rgba(0,238,255,0.35)" strokeWidth="1" />
+    <svg viewBox="0 0 380 112" style={{ width: '100%', height: '100%', display: 'block' }}>
+      <line x1="12" y1="54" x2="368" y2="54" stroke="rgba(0,238,255,0.35)" strokeWidth="1" />
       {rows.map((r, i) => {
         const x = 24 + i * 50;
-        const h = Math.abs(r.val) * 0.48;
+        const h = Math.abs(r.val) * 0.44;
         const pos = r.val >= 0;
         return (
           <g key={r.strike}>
             <rect
               x={x}
-              y={pos ? 58 - h : 58}
+              y={pos ? 54 - h : 54}
               width="28"
               height={h}
               fill={pos ? 'rgba(0,255,157,0.85)' : 'rgba(255,71,105,0.85)'}
@@ -317,7 +482,7 @@ function GexBars() {
             />
             <text
               x={x + 14}
-              y="112"
+              y="106"
               textAnchor="middle"
               fill="#7f97b4"
               fontSize="10"
@@ -371,10 +536,10 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
   const latestComment = data.commentary[0];
 
   const panel: React.CSSProperties = {
-    background: 'rgba(8, 15, 28, 0.84)',
+    background: 'rgba(8, 15, 28, 0.86)',
     border: '1px solid rgba(0, 238, 255, 0.25)',
     borderRadius: 6,
-    boxShadow: 'inset 0 0 18px rgba(0, 238, 255, 0.05), 0 8px 26px rgba(0,0,0,0.45)',
+    boxShadow: 'inset 0 0 18px rgba(0, 238, 255, 0.04), 0 8px 24px rgba(0,0,0,0.45)',
     backdropFilter: 'blur(10px)',
     overflow: 'hidden',
     display: 'flex',
@@ -385,13 +550,13 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: '6px 12px',
+    padding: '5px 11px',
     borderBottom: '1px solid rgba(0, 238, 255, 0.18)',
-    background: 'rgba(0, 238, 255, 0.04)',
+    background: 'rgba(0, 238, 255, 0.045)',
     fontFamily: 'var(--font-head), sans-serif',
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: 700,
-    letterSpacing: '0.13em',
+    letterSpacing: '0.12em',
     color: '#00eeff',
   };
 
@@ -434,18 +599,18 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
           flexShrink: 0,
           transform: `scale(${scale})`,
           transformOrigin: 'center center',
-          padding: '12px 14px',
+          padding: '10px 12px',
           display: 'grid',
-          gridTemplateRows: '92px 1fr 164px',
+          gridTemplateRows: '88px 1fr 156px',
           gap: 10,
           position: 'relative',
           background:
-            'linear-gradient(rgba(0,238,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,238,255,0.03) 1px, transparent 1px), radial-gradient(circle at 50% 50%, rgba(12,26,48,0.55), #04070d 74%)',
+            'linear-gradient(rgba(0,238,255,0.028) 1px, transparent 1px), linear-gradient(90deg, rgba(0,238,255,0.028) 1px, transparent 1px), radial-gradient(circle at 50% 50%, rgba(12,26,48,0.52), #04070d 74%)',
           backgroundSize: '40px 40px, 40px 40px, 100% 100%',
         }}
       >
         {/* TOP BAR */}
-        <header style={{ display: 'grid', gridTemplateRows: '46px 40px', gap: 6 }}>
+        <header style={{ display: 'grid', gridTemplateRows: '44px 38px', gap: 6 }}>
           <div
             style={{
               display: 'flex',
@@ -460,8 +625,8 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <div
                 style={{
-                  width: 30,
-                  height: 30,
+                  width: 28,
+                  height: 28,
                   borderRadius: 5,
                   border: '1px solid #00eeff',
                   display: 'grid',
@@ -469,7 +634,7 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
                   fontFamily: 'var(--font-head), sans-serif',
                   fontWeight: 900,
                   color: '#00eeff',
-                  boxShadow: '0 0 14px rgba(0,238,255,0.35)',
+                  boxShadow: '0 0 12px rgba(0,238,255,0.35)',
                 }}
               >
                 R
@@ -477,7 +642,7 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
               <div
                 style={{
                   fontFamily: 'var(--font-head), sans-serif',
-                  fontSize: 19,
+                  fontSize: 18,
                   fontWeight: 800,
                   letterSpacing: '0.1em',
                   color: '#fff',
@@ -487,12 +652,12 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
               </div>
               <div
                 style={{
-                  padding: '3px 10px',
+                  padding: '2px 10px',
                   borderRadius: 999,
                   border: '1px solid rgba(255,46,166,0.7)',
                   background: 'rgba(255,46,166,0.16)',
                   fontFamily: 'var(--font-mono), monospace',
-                  fontSize: 11,
+                  fontSize: 10.5,
                   fontWeight: 700,
                   color: '#ff9dd2',
                 }}
@@ -520,10 +685,10 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
               <span
                 style={{
                   fontFamily: 'var(--font-head), sans-serif',
-                  fontSize: 17,
+                  fontSize: 16,
                   fontWeight: 700,
                   color: '#00eeff',
-                  textShadow: '0 0 12px rgba(0,238,255,0.45)',
+                  textShadow: '0 0 10px rgba(0,238,255,0.45)',
                 }}
               >
                 {istTime} IST
@@ -541,13 +706,13 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
               border: '1px solid rgba(0,238,255,0.2)',
               borderRadius: 6,
               fontFamily: 'var(--font-mono), monospace',
-              fontSize: 13,
+              fontSize: 12.5,
             }}
           >
             <div style={{ display: 'flex', gap: 36 }}>
               <span>
                 <strong style={{ fontFamily: 'var(--font-head), sans-serif', color: '#bcd4f0' }}>NIFTY 50</strong>{' '}
-                <strong style={{ fontSize: 18, color: '#00ff9d' }}>{fmt(nifty?.close_price ?? nifty?.open_price)}</strong>{' '}
+                <strong style={{ fontSize: 17, color: '#00ff9d' }}>{fmt(nifty?.close_price ?? nifty?.open_price)}</strong>{' '}
                 <span style={{ color: '#7f97b4', fontSize: 11 }}>
                   VWAP <b style={{ color: '#eef6ff' }}>{fmt(nifty?.session_vwap)}</b> · H{' '}
                   <b style={{ color: '#00ff9d' }}>{fmt(nifty?.running_high)}</b> / L{' '}
@@ -556,7 +721,7 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
               </span>
               <span>
                 <strong style={{ fontFamily: 'var(--font-head), sans-serif', color: '#bcd4f0' }}>BANKNIFTY</strong>{' '}
-                <strong style={{ fontSize: 18, color: '#00ff9d' }}>
+                <strong style={{ fontSize: 17, color: '#00ff9d' }}>
                   {fmt(banknifty?.close_price ?? banknifty?.open_price)}
                 </strong>{' '}
                 <span style={{ color: '#7f97b4', fontSize: 11 }}>
@@ -573,7 +738,7 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
         </header>
 
         {/* MAIN 3-COLUMN GRID */}
-        <main style={{ display: 'grid', gridTemplateColumns: '405px 1fr 445px', gap: 10, minHeight: 0 }}>
+        <main style={{ display: 'grid', gridTemplateColumns: '410px 1fr 455px', gap: 10, minHeight: 0 }}>
           {/* LEFT COLUMN */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0 }}>
             <section style={panel}>
@@ -583,7 +748,7 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
                   {nifty?.trend_state ?? 'STANDBY'}
                 </span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, padding: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7, padding: 9 }}>
                 {[
                   { label: 'SESSION OPEN', val: fmt(nifty?.open_price), color: '#ffffff' },
                   { label: 'VWAP CROSSOVERS', val: String(nifty?.vwap_crossovers ?? 0), color: '#00eeff' },
@@ -596,20 +761,55 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
                       background: 'rgba(5,10,20,0.75)',
                       border: '1px solid rgba(0,238,255,0.16)',
                       borderRadius: 5,
-                      padding: '8px 10px',
+                      padding: '7px 9px',
                     }}
                   >
-                    <div style={{ fontSize: 10, color: '#7f97b4', letterSpacing: '0.09em' }}>{m.label}</div>
+                    <div style={{ fontSize: 9.5, color: '#7f97b4', letterSpacing: '0.09em' }}>{m.label}</div>
                     <div
                       style={{
                         fontFamily: 'var(--font-mono), monospace',
-                        fontSize: 21,
+                        fontSize: 19,
                         fontWeight: 800,
                         color: m.color,
                         marginTop: 2,
                       }}
                     >
                       {m.val}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* VOLUME PROFILE & ORDER FLOW MATRIX */}
+            <section style={panel}>
+              <div style={panelHd}>
+                <span>VOLUME &amp; ORDER FLOW MATRIX</span>
+                <span style={{ fontFamily: 'var(--font-mono), monospace', color: '#ffb800', fontSize: 10 }}>
+                  INTRADAY
+                </span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, padding: 9 }}>
+                {[
+                  { k: 'BUY VOL', v: '—', c: '#00ff9d' },
+                  { k: 'SELL VOL', v: '—', c: '#ff4769' },
+                  { k: 'VOL DELTA', v: '—', c: '#00eeff' },
+                  { k: 'REL VOL', v: '—', c: '#ffb800' },
+                  { k: 'VWAP DIST', v: '—', c: '#9d7bff' },
+                  { k: 'CVD BIAS', v: '—', c: '#eef6ff' },
+                ].map((item) => (
+                  <div
+                    key={item.k}
+                    style={{
+                      background: 'rgba(5,10,20,0.75)',
+                      border: '1px solid rgba(0,238,255,0.14)',
+                      borderRadius: 4,
+                      padding: '6px 8px',
+                    }}
+                  >
+                    <div style={{ fontSize: 9, color: '#7f97b4', letterSpacing: '0.08em' }}>{item.k}</div>
+                    <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 14, fontWeight: 700, color: item.c, marginTop: 2 }}>
+                      {item.v}
                     </div>
                   </div>
                 ))}
@@ -630,7 +830,7 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
                   gridTemplateColumns: '1fr 1fr',
                   gridTemplateRows: '1fr 1fr',
                   gap: 8,
-                  padding: 10,
+                  padding: 9,
                   minHeight: 0,
                 }}
               >
@@ -646,14 +846,14 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
                       background: 'rgba(5,10,20,0.78)',
                       border: '1px solid rgba(0,238,255,0.16)',
                       borderRadius: 5,
-                      padding: 8,
+                      padding: 7,
                       display: 'flex',
                       flexDirection: 'column',
                       minHeight: 0,
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                      <span style={{ fontFamily: 'var(--font-head), sans-serif', fontSize: 11, fontWeight: 700 }}>
+                      <span style={{ fontFamily: 'var(--font-head), sans-serif', fontSize: 10.5, fontWeight: 700 }}>
                         {c.label}
                       </span>
                       <span
@@ -679,109 +879,20 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
             </section>
           </div>
 
-          {/* CENTER HERO: 3D PARTICLE TORUS */}
+          {/* CENTER HERO: HORIZONTAL 3D GYRO-TORUS */}
           <section style={{ ...panel, borderColor: 'rgba(0,238,255,0.42)' }}>
             <div style={panelHd}>
               <span>FULL-SESSION 3D MARKET MEMORY RECONSTRUCTION</span>
               <span style={{ fontFamily: 'var(--font-mono), monospace', color: '#7f97b4', fontSize: 10 }}>
-                09:15 → NOW · LIVE MANIFOLD
+                09:15 → NOW · GYRO-MANIFOLD
               </span>
             </div>
-            <div style={{ flex: 1, position: 'relative', minHeight: 0 }}>
-              <TorusHero />
-
-              {/* HUD Callout Lines */}
-              <svg
-                viewBox="0 0 1000 720"
-                preserveAspectRatio="none"
-                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
-              >
-                <polyline points="200,76 285,76 340,210" fill="none" stroke="#00eeff" strokeWidth="1.5" opacity="0.8" />
-                <circle cx="340" cy="210" r="4" fill="#00eeff" />
-                <polyline points="800,76 715,76 660,215" fill="none" stroke="#ff2ea6" strokeWidth="1.5" opacity="0.8" />
-                <circle cx="660" cy="215" r="4" fill="#ff2ea6" />
-                <polyline points="200,625 290,625 355,495" fill="none" stroke="#ffb800" strokeWidth="1.5" opacity="0.8" />
-                <circle cx="355" cy="495" r="4" fill="#ffb800" />
-                <polyline points="800,625 710,625 650,490" fill="none" stroke="#9d7bff" strokeWidth="1.5" opacity="0.8" />
-                <circle cx="650" cy="490" r="4" fill="#9d7bff" />
-              </svg>
-
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 32,
-                  left: 24,
-                  padding: '6px 12px',
-                  background: 'rgba(6,12,24,0.88)',
-                  border: '1px solid #00eeff',
-                  borderRadius: 4,
-                  fontFamily: 'var(--font-mono), monospace',
-                }}
-              >
-                <div style={{ fontFamily: 'var(--font-head), sans-serif', fontSize: 10, color: '#00eeff' }}>
-                  OPENING RANGE NODE
-                </div>
-                <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>
-                  {fmt(nifty?.running_low, 0)} → {fmt(nifty?.running_high, 0)}
-                </div>
-              </div>
-
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 32,
-                  right: 24,
-                  padding: '6px 12px',
-                  background: 'rgba(6,12,24,0.88)',
-                  border: '1px solid #ff2ea6',
-                  borderRadius: 4,
-                  fontFamily: 'var(--font-mono), monospace',
-                }}
-              >
-                <div style={{ fontFamily: 'var(--font-head), sans-serif', fontSize: 10, color: '#ff2ea6' }}>
-                  SWING CLUSTER
-                </div>
-                <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>
-                  {nifty?.trend_state ?? 'BUILDING'}
-                </div>
-              </div>
-
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: 62,
-                  left: 24,
-                  padding: '6px 12px',
-                  background: 'rgba(6,12,24,0.88)',
-                  border: '1px solid #ffb800',
-                  borderRadius: 4,
-                  fontFamily: 'var(--font-mono), monospace',
-                }}
-              >
-                <div style={{ fontFamily: 'var(--font-head), sans-serif', fontSize: 10, color: '#ffb800' }}>
-                  VWAP VECTOR
-                </div>
-                <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{fmt(nifty?.session_vwap)}</div>
-              </div>
-
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: 62,
-                  right: 24,
-                  padding: '6px 12px',
-                  background: 'rgba(6,12,24,0.88)',
-                  border: '1px solid #9d7bff',
-                  borderRadius: 4,
-                  fontFamily: 'var(--font-mono), monospace',
-                }}
-              >
-                <div style={{ fontFamily: 'var(--font-head), sans-serif', fontSize: 10, color: '#9d7bff' }}>
-                  OI MIGRATION FLOW
-                </div>
-                <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>ATM ±6 TRACKED</div>
-              </div>
-            </div>
+            <TorusHero
+              orText={`${fmt(nifty?.running_low, 0)} → ${fmt(nifty?.running_high, 0)}`}
+              swingText={nifty?.trend_state ?? 'BUILDING'}
+              vwapText={fmt(nifty?.session_vwap)}
+              oiText="ATM ±6 TRACKED"
+            />
           </section>
 
           {/* RIGHT COLUMN */}
@@ -793,29 +904,31 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
                   ATM ±100 · CE / PE
                 </span>
               </div>
-              <div style={{ padding: '8px 10px' }}>
+              <div style={{ padding: '7px 10px' }}>
                 <table
                   style={{
                     width: '100%',
                     borderCollapse: 'collapse',
                     fontFamily: 'var(--font-mono), monospace',
-                    fontSize: 11.5,
+                    fontSize: 11,
                   }}
                 >
                   <thead>
                     <tr style={{ color: '#7f97b4', borderBottom: '1px solid rgba(0,238,255,0.22)' }}>
                       <th style={{ textAlign: 'left', padding: '4px 0' }}>STRIKE</th>
-                      <th style={{ textAlign: 'right', padding: '4px 0' }}>CE OI</th>
-                      <th style={{ textAlign: 'right', padding: '4px 0' }}>PE OI</th>
-                      <th style={{ textAlign: 'right', padding: '4px 0' }}>IV%</th>
+                      <th style={{ textAlign: 'right', padding: '4px 4px' }}>CE OI</th>
+                      <th style={{ textAlign: 'right', padding: '4px 4px' }}>PE OI</th>
+                      <th style={{ textAlign: 'right', padding: '4px 4px' }}>IV%</th>
+                      <th style={{ textAlign: 'right', padding: '4px 0' }}>Δ</th>
                     </tr>
                   </thead>
                   <tbody>
                     {[
-                      { label: 'ATM-100', ce: 42, pe: 86, iv: '13.8', atm: false },
-                      { label: 'ATM-50', ce: 58, pe: 74, iv: '13.4', atm: false },
-                      { label: 'ATM', ce: 88, pe: 92, iv: '13.1', atm: true },
-                      { label: 'ATM+50', ce: 96, pe: 48, iv: '13.5', atm: false },
+                      { label: 'ATM-100', ce: 42, pe: 86, iv: '13.8', d: '0.68', atm: false },
+                      { label: 'ATM-50', ce: 58, pe: 74, iv: '13.4', d: '0.58', atm: false },
+                      { label: 'ATM', ce: 88, pe: 92, iv: '13.1', d: '0.50', atm: true },
+                      { label: 'ATM+50', ce: 96, pe: 48, iv: '13.5', d: '0.41', atm: false },
+                      { label: 'ATM+100', ce: 80, pe: 34, iv: '14.0', d: '0.32', atm: false },
                     ].map((r) => (
                       <tr
                         key={r.label}
@@ -824,20 +937,21 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
                           background: r.atm ? 'rgba(0,238,255,0.08)' : 'transparent',
                         }}
                       >
-                        <td style={{ padding: '6px 4px', fontWeight: 700, color: '#e2f0ff' }}>{r.label}</td>
-                        <td style={{ textAlign: 'right', padding: '6px 4px' }}>
+                        <td style={{ padding: '5px 2px', fontWeight: 700, color: '#e2f0ff' }}>{r.label}</td>
+                        <td style={{ textAlign: 'right', padding: '5px 4px' }}>
                           <span style={{ color: '#ff4769' }}>—</span>
-                          <div style={{ height: 4, background: 'rgba(255,255,255,0.08)', marginTop: 3 }}>
+                          <div style={{ height: 4, background: 'rgba(255,255,255,0.08)', marginTop: 2 }}>
                             <div style={{ height: '100%', width: `${r.ce}%`, background: '#ff4769' }} />
                           </div>
                         </td>
-                        <td style={{ textAlign: 'right', padding: '6px 4px' }}>
+                        <td style={{ textAlign: 'right', padding: '5px 4px' }}>
                           <span style={{ color: '#00ff9d' }}>—</span>
-                          <div style={{ height: 4, background: 'rgba(255,255,255,0.08)', marginTop: 3 }}>
+                          <div style={{ height: 4, background: 'rgba(255,255,255,0.08)', marginTop: 2 }}>
                             <div style={{ height: '100%', width: `${r.pe}%`, background: '#00ff9d' }} />
                           </div>
                         </td>
                         <td style={{ textAlign: 'right', color: '#00eeff' }}>{r.iv}</td>
+                        <td style={{ textAlign: 'right', color: '#9d7bff' }}>{r.d}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -845,44 +959,39 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
               </div>
             </section>
 
+            {/* OI BUILDUP & POSITIONING */}
             <section style={panel}>
               <div style={panelHd}>
-                <span>PCR GAUGE &amp; MAX PAIN</span>
+                <span>OI BUILDUP &amp; POSITIONING</span>
                 <span style={{ fontFamily: 'var(--font-mono), monospace', color: '#7f97b4', fontSize: 10 }}>
-                  POSITIONING
+                  PCR · MAX PAIN · SKEW
                 </span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, padding: 10 }}>
-                <div
-                  style={{
-                    background: 'rgba(5,10,20,0.75)',
-                    border: '1px solid rgba(0,238,255,0.16)',
-                    borderRadius: 5,
-                    padding: 8,
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ fontSize: 10, color: '#7f97b4', letterSpacing: '0.08em' }}>PUT-CALL RATIO</div>
-                  <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 24, fontWeight: 800, color: '#00ff9d', marginTop: 4 }}>
-                    —
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, padding: 9 }}>
+                {[
+                  { k: 'PCR RATIO', v: '—', c: '#00ff9d' },
+                  { k: 'MAX PAIN', v: '—', c: '#ffb800' },
+                  { k: 'IV SKEW', v: '—', c: '#00eeff' },
+                  { k: 'CE CHG OI', v: '—', c: '#ff4769' },
+                  { k: 'PE CHG OI', v: '—', c: '#00ff9d' },
+                  { k: 'OI BIAS', v: '—', c: '#9d7bff' },
+                ].map((item) => (
+                  <div
+                    key={item.k}
+                    style={{
+                      background: 'rgba(5,10,20,0.75)',
+                      border: '1px solid rgba(0,238,255,0.14)',
+                      borderRadius: 4,
+                      padding: '6px 8px',
+                      textAlign: 'center',
+                    }}
+                  >
+                    <div style={{ fontSize: 9, color: '#7f97b4', letterSpacing: '0.07em' }}>{item.k}</div>
+                    <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 15, fontWeight: 800, color: item.c, marginTop: 2 }}>
+                      {item.v}
+                    </div>
                   </div>
-                  <div style={{ fontSize: 10, color: '#7f97b4' }}>AWAITING SNAPSHOT</div>
-                </div>
-                <div
-                  style={{
-                    background: 'rgba(5,10,20,0.75)',
-                    border: '1px solid rgba(0,238,255,0.16)',
-                    borderRadius: 5,
-                    padding: 8,
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ fontSize: 10, color: '#7f97b4', letterSpacing: '0.08em' }}>MAX PAIN</div>
-                  <div style={{ fontFamily: 'var(--font-mono), monospace', fontSize: 24, fontWeight: 800, color: '#ffb800', marginTop: 4 }}>
-                    —
-                  </div>
-                  <div style={{ fontSize: 10, color: '#7f97b4' }}>STRIKE PIN</div>
-                </div>
+                ))}
               </div>
             </section>
 
@@ -948,7 +1057,7 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
               style={{
                 padding: '12px 16px',
                 fontFamily: 'var(--font-mono), monospace',
-                fontSize: 14,
+                fontSize: 13.5,
                 lineHeight: 1.5,
                 color: '#e9f5ff',
               }}
