@@ -46,7 +46,7 @@ function fmt(val: unknown, digits = 2): string {
     : String(val);
 }
 
-/** Interactive animated 3D Particle Torus (Zero external deps) */
+/** Animated 3D Particle Torus (Zero external dependencies) */
 function TorusVisualizer() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -59,9 +59,8 @@ function TorusVisualizer() {
     let rafId = 0;
     let angle = 0;
 
-    // Pre-generate torus particle lattice
     const particles: Array<{ u: number; v: number; color: string; size: number; pulse: number }> = [];
-    const uSteps = 56;
+    const uSteps = 58;
     const vSteps = 22;
     for (let i = 0; i < uSteps; i++) {
       for (let j = 0; j < vSteps; j++) {
@@ -98,27 +97,26 @@ function TorusVisualizer() {
       const cosT = Math.cos(tilt);
       const sinT = Math.sin(tilt);
 
-      // Subtle glowing halo behind torus
       const glow = ctx.createRadialGradient(cx, cy, scale * 0.3, cx, cy, scale * 1.9);
-      glow.addColorStop(0, 'rgba(0, 229, 255, 0.14)');
-      glow.addColorStop(0.55, 'rgba(124, 58, 237, 0.08)');
+      glow.addColorStop(0, 'rgba(0, 229, 255, 0.16)');
+      glow.addColorStop(0.55, 'rgba(124, 58, 237, 0.09)');
       glow.addColorStop(1, 'rgba(5, 7, 12, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
       ctx.arc(cx, cy, scale * 1.9, 0, Math.PI * 2);
       ctx.fill();
 
-      // Draw orbital trajectory arcs
+      // Primary cyan orbital trajectory
       ctx.save();
-      ctx.strokeStyle = 'rgba(0, 229, 255, 0.28)';
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.32)';
       ctx.lineWidth = Math.max(1, w * 0.0014);
       ctx.beginPath();
       for (let t = 0; t <= 90; t++) {
         const u = (t / 90) * Math.PI * 2;
         const v = u * 2 + angle * 2;
-        let x = (R + (r + 0.08) * Math.cos(v)) * Math.cos(u);
-        let y = (R + (r + 0.08) * Math.cos(v)) * Math.sin(u);
-        let z = (r + 0.08) * Math.sin(v);
+        const x = (R + (r + 0.08) * Math.cos(v)) * Math.cos(u);
+        const y = (R + (r + 0.08) * Math.cos(v)) * Math.sin(u);
+        const z = (r + 0.08) * Math.sin(v);
         const rx = x * cosA - z * sinA;
         const rz = x * sinA + z * cosA;
         const ry = y * cosT - rz * sinT;
@@ -131,15 +129,15 @@ function TorusVisualizer() {
       }
       ctx.stroke();
 
-      // Secondary amber arc
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+      // Secondary amber orbital trajectory
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.38)';
       ctx.beginPath();
       for (let t = 0; t <= 90; t++) {
         const u = (t / 90) * Math.PI * 2;
         const v = -u * 3 - angle * 1.4;
-        let x = (R + (r + 0.11) * Math.cos(v)) * Math.cos(u);
-        let y = (R + (r + 0.11) * Math.cos(v)) * Math.sin(u);
-        let z = (r + 0.11) * Math.sin(v);
+        const x = (R + (r + 0.11) * Math.cos(v)) * Math.cos(u);
+        const y = (R + (r + 0.11) * Math.cos(v)) * Math.sin(u);
+        const z = (r + 0.11) * Math.sin(v);
         const rx = x * cosA - z * sinA;
         const rz = x * sinA + z * cosA;
         const ry = y * cosT - rz * sinT;
@@ -153,7 +151,6 @@ function TorusVisualizer() {
       ctx.stroke();
       ctx.restore();
 
-      // Project and depth-sort particles
       const projected = particles.map((pt) => {
         const x = (R + r * Math.cos(pt.v)) * Math.cos(pt.u);
         const y = (R + r * Math.cos(pt.v)) * Math.sin(pt.u);
@@ -218,7 +215,6 @@ function MiniSparkChart({ points, color }: { points: number[]; color: string }) 
 export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
   const [istTime, setIstTime] = useState('--:--:--');
 
-  // Live ticking IST clock for broadcast
   useEffect(() => {
     const updateClock = () => {
       setIstTime(
@@ -236,7 +232,9 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
     return () => clearInterval(id);
   }, []);
 
-  const nifty = data.stats.find((s) => s.underlying.toUpperCase().includes('NIFTY') && !s.underlying.toUpperCase().includes('BANK'));
+  const nifty = data.stats.find(
+    (s) => s.underlying.toUpperCase().includes('NIFTY') && !s.underlying.toUpperCase().includes('BANK')
+  );
   const banknifty = data.stats.find((s) => s.underlying.toUpperCase().includes('BANK'));
 
   const hasLive = data.stats.length > 0;
@@ -298,14 +296,20 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontFamily: 'var(--font-mono), monospace', fontSize: 12 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 18,
+            fontFamily: 'var(--font-mono), monospace',
+            fontSize: 12,
+          }}
+        >
           <div style={{ color: '#00f5ff', fontWeight: 700, fontSize: 15 }}>{istTime} IST</div>
           <div style={{ color: criticalCount > 0 ? '#f87171' : '#34d399', fontWeight: 700 }}>
             ● MEMORY: {criticalCount > 0 ? `${criticalCount} ALERT` : '100% HEALTH'}
           </div>
-          <div style={{ color: '#a78bfa' }}>
-            {hasLive ? 'LIVE DB SYNC' : 'AWAITING WORKER'}
-          </div>
+          <div style={{ color: '#a78bfa' }}>{hasLive ? 'LIVE DB SYNC' : 'AWAITING WORKER'}</div>
         </div>
       </header>
 
@@ -327,7 +331,8 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
             <span style={{ color: '#64748b' }}>VWAP {fmt(nifty?.session_vwap)}</span>
           </span>
           <span>
-            BANKNIFTY: <strong style={{ color: '#34d399' }}>{fmt(banknifty?.close_price ?? banknifty?.open_price)}</strong>{' '}
+            BANKNIFTY:{' '}
+            <strong style={{ color: '#34d399' }}>{fmt(banknifty?.close_price ?? banknifty?.open_price)}</strong>{' '}
             <span style={{ color: '#64748b' }}>VWAP {fmt(banknifty?.session_vwap)}</span>
           </span>
         </div>
@@ -335,7 +340,17 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
       </div>
 
       {data.error && (
-        <div style={{ margin: '10px 20px 0', padding: '8px 12px', borderRadius: 6, background: 'rgba(239,68,68,0.16)', border: '1px solid #ef4444', fontSize: 12, color: '#fecaca' }}>
+        <div
+          style={{
+            margin: '10px 20px 0',
+            padding: '8px 12px',
+            borderRadius: 6,
+            background: 'rgba(239,68,68,0.16)',
+            border: '1px solid #ef4444',
+            fontSize: 12,
+            color: '#fecaca',
+          }}
+        >
           DB Warning: {data.error}
         </div>
       )}
@@ -358,7 +373,14 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
               <span>INTRADAY SESSION METRICS</span>
               <span style={{ color: '#34d399' }}>{nifty?.trend_state ?? 'STANDBY'}</span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: 'var(--font-mono), monospace' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+                fontFamily: 'var(--font-mono), monospace',
+              }}
+            >
               <div>
                 <div style={{ fontSize: 10, color: '#64748b' }}>NIFTY OPEN</div>
                 <div style={{ fontSize: 22, fontWeight: 800, color: '#34d399' }}>{fmt(nifty?.open_price)}</div>
@@ -382,13 +404,41 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
                 { name: '5m STRUCTURE', color: '#a78bfa', pts: [18, 16, 17, 14, 16, 19, 21, 22] },
                 { name: '15m TREND', color: '#fbbf24', pts: [11, 13, 15, 16, 18, 19, 21, 24] },
               ].map((tf) => (
-                <div key={tf.name} style={{ background: 'rgba(5,9,18,0.75)', border: '1px solid rgba(148,163,184,0.14)', borderRadius: 6, padding: 6 }}>
-                  <div style={{ fontSize: 9, color: '#94a3b8', marginBottom: 4, fontFamily: 'var(--font-mono), monospace' }}>{tf.name}</div>
+                <div
+                  key={tf.name}
+                  style={{
+                    background: 'rgba(5,9,18,0.75)',
+                    border: '1px solid rgba(148,163,184,0.14)',
+                    borderRadius: 6,
+                    padding: 6,
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: 9,
+                      color: '#94a3b8',
+                      marginBottom: 4,
+                      fontFamily: 'var(--font-mono), monospace',
+                    }}
+                  >
+                    {tf.name}
+                  </div>
                   <MiniSparkChart points={tf.pts} color={tf.color} />
                 </div>
               ))}
             </div>
-            <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(148,163,184,0.12)', fontSize: 11, fontFamily: 'var(--font-mono), monospace', color: '#94a3b8', display: 'grid', gap: 4 }}>
+            <div
+              style={{
+                marginTop: 10,
+                paddingTop: 8,
+                borderTop: '1px solid rgba(148,163,184,0.12)',
+                fontSize: 11,
+                fontFamily: 'var(--font-mono), monospace',
+                color: '#94a3b8',
+                display: 'grid',
+                gap: 4,
+              }}
+            >
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span>VWAP CROSSOVERS</span>
                 <strong style={{ color: '#e2e8f0' }}>{nifty?.vwap_crossovers ?? 0}</strong>
@@ -438,17 +488,68 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
           <div style={{ position: 'relative', flex: 1, minHeight: 360 }}>
             <TorusVisualizer />
 
-            {/* Clean HUD Callout Tags */}
-            <div style={{ position: 'absolute', top: '14%', left: '4%', fontSize: 10, padding: '3px 8px', borderRadius: 4, background: 'rgba(5,9,18,0.8)', border: '1px solid rgba(56,189,248,0.45)', color: '#7dd3fc', fontFamily: 'var(--font-mono), monospace' }}>
+            <div
+              style={{
+                position: 'absolute',
+                top: '14%',
+                left: '4%',
+                fontSize: 10,
+                padding: '3px 8px',
+                borderRadius: 4,
+                background: 'rgba(5,9,18,0.8)',
+                border: '1px solid rgba(56,189,248,0.45)',
+                color: '#7dd3fc',
+                fontFamily: 'var(--font-mono), monospace',
+              }}
+            >
               OPENING RANGE NODE
             </div>
-            <div style={{ position: 'absolute', top: '12%', right: '5%', fontSize: 10, padding: '3px 8px', borderRadius: 4, background: 'rgba(5,9,18,0.8)', border: '1px solid rgba(167,139,250,0.45)', color: '#c4b5fd', fontFamily: 'var(--font-mono), monospace' }}>
+            <div
+              style={{
+                position: 'absolute',
+                top: '12%',
+                right: '5%',
+                fontSize: 10,
+                padding: '3px 8px',
+                borderRadius: 4,
+                background: 'rgba(5,9,18,0.8)',
+                border: '1px solid rgba(167,139,250,0.45)',
+                color: '#c4b5fd',
+                fontFamily: 'var(--font-mono), monospace',
+              }}
+            >
               SWING CLUSTER
             </div>
-            <div style={{ position: 'absolute', bottom: '16%', left: '6%', fontSize: 10, padding: '3px 8px', borderRadius: 4, background: 'rgba(5,9,18,0.8)', border: '1px solid rgba(251,191,36,0.45)', color: '#fde68a', fontFamily: 'var(--font-mono), monospace' }}>
+            <div
+              style={{
+                position: 'absolute',
+                bottom: '16%',
+                left: '6%',
+                fontSize: 10,
+                padding: '3px 8px',
+                borderRadius: 4,
+                background: 'rgba(5,9,18,0.8)',
+                border: '1px solid rgba(251,191,36,0.45)',
+                color: '#fde68a',
+                fontFamily: 'var(--font-mono), monospace',
+              }}
+            >
               VWAP VECTOR
             </div>
-            <div style={{ position: 'absolute', bottom: '14%', right: '6%', fontSize: 10, padding: '3px 8px', borderRadius: 4, background: 'rgba(5,9,18,0.8)', border: '1px solid rgba(52,211,153,0.45)', color: '#6ee7b7', fontFamily: 'var(--font-mono), monospace' }}>
+            <div
+              style={{
+                position: 'absolute',
+                bottom: '14%',
+                right: '6%',
+                fontSize: 10,
+                padding: '3px 8px',
+                borderRadius: 4,
+                background: 'rgba(5,9,18,0.8)',
+                border: '1px solid rgba(52,211,153,0.45)',
+                color: '#6ee7b7',
+                fontFamily: 'var(--font-mono), monospace',
+              }}
+            >
               OI MIGRATION FLOW
             </div>
           </div>
@@ -461,7 +562,14 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
               <span>OPTIONS INTELLIGENCE MATRIX</span>
               <span style={{ color: '#64748b' }}>CE / PE</span>
             </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, fontFamily: 'var(--font-mono), monospace' }}>
+            <table
+              style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                fontSize: 11,
+                fontFamily: 'var(--font-mono), monospace',
+              }}
+            >
               <thead>
                 <tr style={{ color: '#64748b', borderBottom: '1px solid rgba(148,163,184,0.18)' }}>
                   <th style={{ textAlign: 'left', padding: '4px 0' }}>STRIKE</th>
@@ -529,7 +637,8 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
         }}
       >
         <span>
-          NIFTY H/L: {fmt(nifty?.running_high)} / {fmt(nifty?.running_low)} · BANKNIFTY H/L: {fmt(banknifty?.running_high)} / {fmt(banknifty?.running_low)}
+          NIFTY H/L: {fmt(nifty?.running_high)} / {fmt(nifty?.running_low)} · BANKNIFTY H/L:{' '}
+          {fmt(banknifty?.running_high)} / {fmt(banknifty?.running_low)}
         </span>
         <span>NEON POSTGRESQL · PRIVATE QUANT RESEARCH FEED</span>
       </footer>
