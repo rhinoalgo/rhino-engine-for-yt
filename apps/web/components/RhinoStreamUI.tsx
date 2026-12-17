@@ -1,7 +1,5 @@
 'use client';
-
 import React, { useEffect, useRef, useState } from 'react';
-
 export interface SessionStat {
   underlying: string;
   open_price: string | number | null;
@@ -21,7 +19,6 @@ export interface CommentaryRow {
   commentary_text: string;
   delta_from_prev?: string | null;
 }
-
 export interface QualityRow {
   component: string;
   severity: string;
