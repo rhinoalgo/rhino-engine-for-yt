@@ -24,16 +24,24 @@ export async function GET() {
 
   try {
     const db = getPool();
-    const [statsRes, commentRes, qualityRes] = await Promise.all([
+    const [statsRes, commentRes, qualityRes, oiRes] = await Promise.all([
       db.query(`SELECT * FROM session_statistics WHERE session_date = $1 ORDER BY underlying`, [istDate]),
       db.query(
         `SELECT underlying, ts_utc, commentary_text, delta_from_prev
-         FROM commentary_history WHERE session_date = $1 ORDER BY ts_utc DESC LIMIT 10`,
+         FROM commentary_history WHERE session_date = $1 ORDER BY ts_utc DESC LIMIT 6`,
         [istDate]
       ),
       db.query(
         `SELECT component, severity, message, ts_utc
-         FROM data_quality_logs WHERE session_date = $1 ORDER BY ts_utc DESC LIMIT 10`,
+         FROM data_quality_logs WHERE session_date = $1 ORDER BY ts_utc DESC LIMIT 6`,
+        [istDate]
+      ),
+      db.query(
+        `SELECT DISTINCT ON (underlying, strike_price, option_type)
+           underlying, strike_price, option_type, baseline_oi, current_oi, delta_from_open, ts_utc
+         FROM oi_history
+         WHERE session_date = $1
+         ORDER BY underlying, strike_price, option_type, ts_utc DESC`,
         [istDate]
       ),
     ]);
@@ -44,6 +52,7 @@ export async function GET() {
       stats: statsRes.rows,
       commentary: commentRes.rows,
       data_quality: qualityRes.rows,
+      oi_latest: oiRes.rows,
     });
   } catch (err) {
     return NextResponse.json(
