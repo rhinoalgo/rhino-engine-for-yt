@@ -1,0 +1,14 @@
+{
+  "name": "market-intelligence-engine",
+  "private": true,
+  "workspaces": [
+    "apps/worker",
+    "apps/web"
+  ],
+  "scripts": {
+    "build:worker": "npm --workspace=apps/worker run build",
+    "start:worker": "npm --workspace=apps/worker run start",
+    "dev:web": "npm --workspace=apps/web run dev",
+    "build:web": "npm --workspace=apps/web run build"
+  }
+}
