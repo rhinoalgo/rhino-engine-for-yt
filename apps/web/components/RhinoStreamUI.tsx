@@ -1,5 +1,7 @@
 'use client';
+
 import React, { useEffect, useRef, useState } from 'react';
+
 export interface SessionStat {
   underlying: string;
   open_price: string | number | null;
@@ -19,6 +21,7 @@ export interface CommentaryRow {
   commentary_text: string;
   delta_from_prev?: string | null;
 }
+
 export interface QualityRow {
   component: string;
   severity: string;
@@ -119,8 +122,7 @@ function VoiceAnchorButton({ text }: { text: string }) {
 
 /**
  * Horizontal 3D Gyro-Torus with Live-Tracking SVG Callout Anchors.
- * Properly oriented on the XZ plane (lying flat like a command-center radar ring)
- * with smooth Y-axis rotation and gentle X-axis camera tilt.
+ * Oriented flat on the XZ plane with smooth Y-axis turntable rotation.
  */
 function TorusHero({
   orText,
@@ -146,7 +148,6 @@ function TorusHero({
     let rafId = 0;
     let angle = 0;
 
-    // Build particles on a proper HORIZONTAL torus (XZ plane, height on Y)
     const particles: Array<{ u: number; v: number; color: string; size: number; pulse: number }> = [];
     const uSteps = 84;
     const vSteps = 26;
@@ -167,12 +168,11 @@ function TorusHero({
       }
     }
 
-    // Fixed anchor angles around the torus ring for live callout tracking
     const anchorDef = [
-      { u: Math.PI * 1.15, v: 0.4, bx: 195, by: 68 },  // Top-left: Opening Range
-      { u: Math.PI * 1.85, v: 0.3, bx: 805, by: 68 },  // Top-right: Swing Cluster
-      { u: Math.PI * 0.85, v: -0.4, bx: 195, by: 618 }, // Bottom-left: VWAP Vector
-      { u: Math.PI * 0.15, v: -0.3, bx: 805, by: 618 }, // Bottom-right: OI Migration
+      { u: Math.PI * 1.15, v: 0.4, bx: 195, by: 68 },
+      { u: Math.PI * 1.85, v: 0.3, bx: 805, by: 68 },
+      { u: Math.PI * 0.85, v: -0.4, bx: 195, by: 618 },
+      { u: Math.PI * 0.15, v: -0.3, bx: 805, by: 618 },
     ];
 
     const projectPoint = (
@@ -187,10 +187,8 @@ function TorusHero({
       cy: number,
       scale: number
     ) => {
-      // Spin around Y axis (horizontal turntable rotation)
       const rx = x * cosA - z * sinA;
       const rz = x * sinA + z * cosA;
-      // Gentle camera pitch tilt on X axis
       const ry = y * cosT - rz * sinT;
       const rz2 = y * sinT + rz * cosT;
       const persp = 4.2 / (4.2 - rz2 * 0.75);
@@ -216,14 +214,13 @@ function TorusHero({
       const R = 1.38;
       const r = 0.36;
 
-      angle += 0.0032; // Smooth, calm broadcast speed
+      angle += 0.0032;
       const cosA = Math.cos(angle);
       const sinA = Math.sin(angle);
-      const tilt = 0.44; // ~25 deg camera look-down angle
+      const tilt = 0.44;
       const cosT = Math.cos(tilt);
       const sinT = Math.sin(tilt);
 
-      // Ambient center core glow
       const glow = ctx.createRadialGradient(cx, cy, scale * 0.15, cx, cy, scale * 1.9);
       glow.addColorStop(0, 'rgba(0, 238, 255, 0.20)');
       glow.addColorStop(0.45, 'rgba(0, 255, 157, 0.06)');
@@ -234,11 +231,9 @@ function TorusHero({
       ctx.arc(cx, cy, scale * 1.9, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle concentric radar grid rings on XZ plane
       [0.65, 1.38, 1.95].forEach((rad, idx) => {
         ctx.save();
-        ctx.strokeStyle =
-          idx === 1 ? 'rgba(0, 238, 255, 0.24)' : 'rgba(0, 238, 255, 0.11)';
+        ctx.strokeStyle = idx === 1 ? 'rgba(0, 238, 255, 0.24)' : 'rgba(0, 238, 255, 0.11)';
         ctx.lineWidth = Math.max(1, w * 0.0012);
         if (idx === 2) ctx.setLineDash([6 * dpr, 8 * dpr]);
         ctx.beginPath();
@@ -252,7 +247,6 @@ function TorusHero({
         ctx.restore();
       });
 
-      // Project & depth-sort horizontal torus particles
       const projected = particles.map((pt) => {
         const wave = 1 + 0.04 * Math.sin(pt.u * 6 + angle * 4 + pt.pulse);
         const x = (R + r * wave * Math.cos(pt.v)) * Math.cos(pt.u);
@@ -281,7 +275,6 @@ function TorusHero({
       }
       ctx.globalAlpha = 1;
 
-      // Update live SVG leader lines attached directly to rotating torus anchor points
       anchorDef.forEach((a, i) => {
         const x = (R + r * Math.cos(a.v)) * Math.cos(a.u);
         const z = (R + r * Math.cos(a.v)) * Math.sin(a.u);
@@ -306,7 +299,6 @@ function TorusHero({
     <div style={{ flex: 1, position: 'relative', minHeight: 0, overflow: 'hidden' }}>
       <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
 
-      {/* Live-tracking SVG leader lines */}
       <svg
         viewBox="0 0 1000 700"
         preserveAspectRatio="none"
@@ -339,7 +331,6 @@ function TorusHero({
         ))}
       </svg>
 
-      {/* Fixed crisp HUD Callout Badges */}
       <div
         style={{
           position: 'absolute',
@@ -778,7 +769,7 @@ export default function RhinoStreamUI({ data }: { data: DashboardPayload }) {
               </div>
             </section>
 
-            {/* VOLUME PROFILE & ORDER FLOW MATRIX */}
+            {/* VOLUME & ORDER FLOW MATRIX */}
             <section style={panel}>
               <div style={panelHd}>
                 <span>VOLUME &amp; ORDER FLOW MATRIX</span>
